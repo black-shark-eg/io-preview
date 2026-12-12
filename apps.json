@@ -1,0 +1,25 @@
+{
+  "site": {
+    "name": "CYBER HUB",
+    "tagline": "تطبيقات وأدوات تقنية",
+    "description": "CYBER HUB هي منصة متخصصة في التطبيقات والأدوات والبرمجيات التقنية، تهدف إلى توفير مجموعة متكاملة من الحلول الرقمية في مكان واحد.",
+    "owner": "Fourth Pyramid",
+    "github": "https://github.com/Pyr4mid",
+    "youtube": "https://www.youtube.com/@fourth_pyr4mid",
+    "updated": "2026-12-13"
+  },
+  "categories": [
+    { "id": "prog", "name": "البرمجة والتطوير" },
+    { "id": "security", "name": "الأمن السيبراني" },
+    { "id": "linux", "name": "Linux وTermux" },
+    { "id": "ai", "name": "الذكاء الاصطناعي" },
+    { "id": "re", "name": "الهندسة العكسية" },
+    { "id": "analysis", "name": "تحليل التطبيقات" },
+    { "id": "files", "name": "إدارة الملفات" },
+    { "id": "browsers", "name": "المتصفحات" },
+    { "id": "vpn", "name": "خدمات VPN" },
+    { "id": "os", "name": "أنظمة التشغيل" },
+    { "id": "learn", "name": "موارد تعليمية" }
+  ],
+  "apps": []
+}
