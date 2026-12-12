@@ -1,0 +1,387 @@
+/* CYBER HUB — عرض التطبيقات من apps.json */
+(function () {
+  'use strict';
+
+  var DATA_URL = 'apps.json';
+  var DATA = null;
+  var state = { q: '', cat: 'all' };
+
+  var ICONS = {
+    android: '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M6.2 10h11.6v6.6a2 2 0 0 1-2 2H8.2a2 2 0 0 1-2-2V10Z"/><circle cx="9.3" cy="7.4" r="1"/><circle cx="14.7" cy="7.4" r="1"/></svg>',
+    download: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg>',
+    back: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>'
+  };
+
+  function svgIcon(name) {
+    var box = document.createElement('span');
+    box.setAttribute('aria-hidden', 'true');
+    box.style.display = 'inline-flex';
+    box.innerHTML = ICONS[name] || '';
+    return box.firstChild;
+  }
+
+  function safeUrl(u) {
+    if (typeof u !== 'string') return '';
+    u = u.trim();
+    if (/^https?:\/\//i.test(u)) return u;
+    if (/^[\w./-]+\.(png|jpe?g|webp|svg|gif)$/i.test(u) && u.indexOf('..') === -1) return u;
+    return '';
+  }
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) return;
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else n.setAttribute(k, v);
+      });
+    }
+    (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+    return n;
+  }
+
+  function initial(app) {
+    return (app.name || '?').trim().charAt(0).toUpperCase();
+  }
+
+  function iconNode(app, cls) {
+    var url = safeUrl(app.icon);
+    if (url) return el('img', { class: cls, src: url, alt: '', loading: 'lazy' });
+    return el('div', { class: cls + ' cover-fallback', 'aria-hidden': 'true', text: initial(app) });
+  }
+
+  function coverNode(app) {
+    var url = safeUrl(app.cover) || safeUrl(app.icon);
+    if (url) return el('img', { src: url, alt: '', loading: 'lazy' });
+    return el('div', { class: 'cover-fallback', 'aria-hidden': 'true', text: initial(app) });
+  }
+
+  function categoryName(id) {
+    var c = (DATA.categories || []).filter(function (x) { return x.id === id; })[0];
+    return c ? c.name : '';
+  }
+
+  function publishedApps() {
+    return (DATA.apps || []).filter(function (a) { return a && a.published !== false && a.id && a.name; });
+  }
+
+  function byDate(a, b) {
+    return String(b.updated || '').localeCompare(String(a.updated || ''));
+  }
+
+  function sortedSources(app) {
+    return (app.sources || [])
+      .filter(function (s) { return s && s.name && safeUrl(s.url); })
+      .map(function (s, i) {
+        return { name: s.name, url: safeUrl(s.url), primary: s.primary === true, order: typeof s.order === 'number' ? s.order : i };
+      })
+      .sort(function (a, b) { return a.order - b.order; });
+  }
+
+  function matches(app) {
+    if (state.cat !== 'all' && app.category !== state.cat) return false;
+    if (!state.q) return true;
+    var hay = [app.name, app.developer, app.description, categoryName(app.category)]
+      .filter(Boolean).join(' ').toLowerCase();
+    return hay.indexOf(state.q.toLowerCase()) !== -1;
+  }
+
+  function detailHref(app) {
+    return 'app.html?id=' + encodeURIComponent(app.id);
+  }
+
+  function card(app) {
+    var kids = [
+      el('a', { class: 'card-link', href: detailHref(app) }, [
+        el('div', { class: 'cover' }, [coverNode(app)]),
+        el('h3', { class: 'card-title', text: app.name })
+      ])
+    ];
+    if (app.version) {
+      kids.push(el('div', { class: 'card-sub' }, [
+        el('span', { class: 'ver-chip' }, [svgIcon('android'), el('span', { text: 'v' + app.version })])
+      ]));
+    }
+    return el('article', { class: 'card' }, kids);
+  }
+
+  function emptyState(host, title, sub) {
+    if (!host) return;
+    host.classList.remove('hidden');
+    host.innerHTML = '';
+    host.appendChild(el('b', { text: title }));
+    host.appendChild(el('span', { text: sub }));
+  }
+
+  /* ---------- home ---------- */
+  function renderChips() {
+    var box = document.getElementById('categories');
+    if (!box) return;
+    box.innerHTML = '';
+    (DATA.categories || []).forEach(function (c) {
+      var n = publishedApps().filter(function (a) { return a.category === c.id; }).length;
+      box.appendChild(el('a', { class: 'chip', href: 'category.html?c=' + encodeURIComponent(c.id) }, [
+        el('span', { text: c.name }),
+        el('b', { text: String(n) })
+      ]));
+    });
+  }
+
+  function renderGrid() {
+    var grid = document.getElementById('apps');
+    var empty = document.getElementById('empty');
+    if (!grid) return;
+    var list = publishedApps().filter(matches).sort(byDate);
+    grid.innerHTML = '';
+    list.forEach(function (a) { grid.appendChild(card(a)); });
+    if (empty) {
+      if (list.length) {
+        empty.classList.add('hidden');
+        empty.innerHTML = '';
+      } else {
+        emptyState(empty,
+          publishedApps().length ? 'لا نتائج مطابقة' : 'لا توجد تطبيقات منشورة بعد',
+          publishedApps().length ? 'جرّب كلمة بحث أخرى.' : 'أول تطبيق هيظهر هنا أول ما يتم نشره.');
+      }
+    }
+  }
+
+  function renderStats() {
+    var a = document.getElementById('stat-apps');
+    var c = document.getElementById('stat-cats');
+    if (a) a.textContent = publishedApps().length;
+    if (c) {
+      c.textContent = (DATA.categories || []).filter(function (cat) {
+        return publishedApps().some(function (x) { return x.category === cat.id; });
+      }).length;
+    }
+  }
+
+  function bootHome() {
+    var input = document.getElementById('search');
+    if (input) {
+      var q0 = new URLSearchParams(location.search).get('q');
+      if (q0) { state.q = q0.trim(); input.value = state.q; }
+      input.addEventListener('input', function () {
+        state.q = input.value.trim();
+        renderGrid();
+      });
+    }
+    var form = document.querySelector('.searchbar');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        state.q = (input && input.value.trim()) || '';
+        renderGrid();
+      });
+    }
+    renderChips();
+    renderGrid();
+  }
+
+  /* ---------- category page ---------- */
+  function catRow(app, i) {
+    var shots = (app.screenshots || []).map(safeUrl).filter(Boolean);
+    var icoWrap = el('div', { class: 'row-ico' }, [iconNode(app, 'row-img')]);
+    if (shots.length) icoWrap.appendChild(el('span', { class: 'ico-badge', text: shots.length + ' صور' }));
+
+    return el('article', { class: 'cat-row' }, [
+      el('div', { class: 'row-top' }, [
+        el('span', { class: 'rank', text: '#' + (i < 9 ? '0' : '') + (i + 1) }),
+        icoWrap,
+        el('div', { class: 'row-info' }, [
+          el('h3', { text: app.name }),
+          el('span', { class: 'row-dev', text: app.developer || 'CYBER HUB' }),
+          el('p', { class: 'row-desc', text: app.description || '' })
+        ])
+      ]),
+      el('div', { class: 'row-actions' }, [
+        el('a', { class: 'btn-red', href: detailHref(app) }, [el('span', { text: 'تفاصيل التطبيق' })]),
+        el('a', { class: 'btn-sq', href: detailHref(app), 'aria-label': 'فتح ' + app.name }, [svgIcon('arrow')])
+      ])
+    ]);
+  }
+
+  function bootCategory() {
+    var list = document.getElementById('cat-list');
+    if (!list) return;
+    var c = new URLSearchParams(location.search).get('c');
+    state.cat = c || 'all';
+    var title = state.cat === 'all' ? 'كل التطبيقات' : (categoryName(state.cat) || 'قسم غير معروف');
+    var t = document.getElementById('cat-title');
+    if (t) t.textContent = title;
+    var crumb = document.getElementById('crumb-name');
+    if (crumb) crumb.textContent = title;
+    document.title = title + ' — CYBER HUB';
+
+    var chips = document.getElementById('categories');
+    if (chips) {
+      chips.innerHTML = '';
+      chips.appendChild(el('a', {
+        class: 'chip' + (state.cat === 'all' ? ' is-active' : ''), href: 'category.html'
+      }, [el('span', { text: 'الكل' }), el('b', { text: String(publishedApps().length) })]));
+      (DATA.categories || []).forEach(function (cat) {
+        var n = publishedApps().filter(function (a) { return a.category === cat.id; }).length;
+        chips.appendChild(el('a', {
+          class: 'chip' + (state.cat === cat.id ? ' is-active' : ''),
+          href: 'category.html?c=' + encodeURIComponent(cat.id)
+        }, [el('span', { text: cat.name }), el('b', { text: String(n) })]));
+      });
+    }
+
+    var apps = publishedApps().filter(matches).sort(byDate);
+    list.innerHTML = '';
+    apps.forEach(function (a, i) { list.appendChild(catRow(a, i)); });
+    var empty = document.getElementById('empty');
+    if (empty) {
+      if (apps.length) { empty.classList.add('hidden'); empty.innerHTML = ''; }
+      else emptyState(empty, 'لا توجد تطبيقات في هذا القسم بعد', 'أول تطبيق هيظهر هنا أول ما يتم نشره.');
+    }
+    renderStats();
+  }
+
+  /* ---------- app detail ---------- */
+  function renderDetail() {
+    var host = document.getElementById('app-detail');
+    if (!host) return;
+    var id = new URLSearchParams(location.search).get('id');
+    var app = publishedApps().filter(function (a) { return a.id === id; })[0];
+
+    host.innerHTML = '';
+    host.appendChild(el('a', { class: 'back', href: 'category.html' }, [svgIcon('back'), el('span', { text: 'كل التطبيقات' })]));
+
+    if (!app) {
+      host.appendChild(el('div', { class: 'state' }, [
+        el('b', { text: 'التطبيق غير موجود' }),
+        el('span', { text: 'الرابط غلط أو التطبيق اتشال من المنصة.' }),
+        el('p', { style: 'margin-top:14px' }, [el('a', { href: 'index.html', text: 'رجوع لكل التطبيقات' })])
+      ]));
+      return;
+    }
+    document.title = app.name + ' — CYBER HUB';
+
+    host.appendChild(el('section', { class: 'app-head' }, [
+      el('div', { class: 'app-head-ico' }, [iconNode(app, 'app-icon-lg')]),
+      el('div', { class: 'app-meta' }, [
+        app.category ? el('span', { class: 'pill brand', text: categoryName(app.category) }) : null,
+        app.updated ? el('span', { class: 'pill', text: 'آخر تحديث: ' + app.updated }) : null,
+        el('span', { class: 'pill', text: app.developer || 'CYBER HUB' })
+      ]),
+      el('h1', { class: 'app-h1', text: app.name }),
+      el('div', { class: 'app-stats' }, [
+        el('div', {}, [
+          el('b', { text: app.version ? 'v' + app.version : '—' }),
+          el('span', { text: 'الإصدار' })
+        ]),
+        el('div', {}, [
+          el('b', { text: app.size || '—' }),
+          el('span', { text: 'الحجم' })
+        ])
+      ])
+    ]));
+
+    var list = sortedSources(app);
+    var hasPrimary = list.some(function (s) { return s.primary; });
+    var box = el('div', { class: 'sources' });
+    if (list.length) {
+      list.forEach(function (s, i) {
+        var isPrimary = s.primary || (!hasPrimary && i === 0);
+        box.appendChild(el('a', {
+          class: 'src-btn' + (isPrimary ? ' is-primary' : ''),
+          href: s.url, target: '_blank', rel: 'noopener noreferrer'
+        }, [
+          el('span', {}, [
+            el('span', { text: 'تحميل' }),
+            el('span', { class: 'src-name', text: ' — ' + s.name })
+          ]),
+          svgIcon('download')
+        ]));
+      });
+    } else {
+      box.appendChild(el('div', { class: 'state' }, [
+        el('b', { text: 'لا توجد روابط تحميل بعد' }),
+        el('span', { text: 'روابط التحميل هتظهر هنا أول ما المالك يضيفها.' })
+      ]));
+    }
+    host.appendChild(el('section', { class: 'panel' }, [
+      el('p', { class: 'eyebrow', text: 'التحميل' }),
+      el('h2', { text: 'روابط التحميل' }),
+      box
+    ]));
+
+    if (app.description) {
+      host.appendChild(el('section', { class: 'panel' }, [
+        el('h2', { text: 'الوصف' }),
+        el('p', { class: 'desc', text: app.description })
+      ]));
+    }
+
+    var shots = (app.screenshots || []).map(safeUrl).filter(Boolean);
+    if (shots.length) {
+      var sg = el('div', { class: 'shots' });
+      shots.forEach(function (u) {
+        sg.appendChild(el('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, [
+          el('img', { src: u, alt: 'لقطة من ' + app.name, loading: 'lazy' })
+        ]));
+      });
+      host.appendChild(el('section', { class: 'panel' }, [
+        el('h2', { text: 'صور التطبيق' }),
+        sg
+      ]));
+    }
+
+    host.appendChild(el('section', { class: 'panel' }, [
+      el('h2', { text: 'معلومات' }),
+      el('div', { class: 'kv' }, [
+        el('div', {}, [el('span', { text: 'الإصدار' }), el('b', { text: app.version || '—' })]),
+        el('div', {}, [el('span', { text: 'الحجم' }), el('b', { text: app.size || '—' })]),
+        el('div', {}, [el('span', { text: 'آخر تحديث' }), el('b', { text: app.updated || '—' })]),
+        el('div', {}, [el('span', { text: 'المطور' }), el('b', { text: app.developer || 'CYBER HUB' })]),
+        el('div', {}, [el('span', { text: 'التصنيف' }), el('b', { text: categoryName(app.category) || '—' })])
+      ])
+    ]));
+
+    var src = safeUrl(app.source_url);
+    if (src) {
+      host.appendChild(el('section', { class: 'panel' }, [
+        el('h2', { text: 'المصدر الأصلي' }),
+        el('p', {}, [el('a', { href: src, target: '_blank', rel: 'noopener noreferrer', text: src })])
+      ]));
+    }
+  }
+
+  function boot() {
+    var y = document.getElementById('year');
+    if (y) y.textContent = new Date().getFullYear();
+
+    fetch(DATA_URL + '?v=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (data) {
+        DATA = data && typeof data === 'object' ? data : {};
+        DATA.apps = Array.isArray(DATA.apps) ? DATA.apps : [];
+        DATA.categories = Array.isArray(DATA.categories) ? DATA.categories : [];
+        if (document.getElementById('app-detail')) { renderDetail(); return; }
+        if (document.getElementById('cat-list')) { bootCategory(); return; }
+        bootHome();
+      })
+      .catch(function (err) {
+        emptyState(document.getElementById('empty'), 'تعذّر تحميل بيانات التطبيقات', 'جرّب تحديث الصفحة بعد شوية.');
+        var host = document.getElementById('app-detail');
+        if (host) {
+          host.innerHTML = '';
+          host.appendChild(el('div', { class: 'state' }, [
+            el('b', { text: 'تعذّر تحميل بيانات التطبيقات' }),
+            el('span', { text: 'جرّب تحديث الصفحة بعد شوية.' })
+          ]));
+        }
+        if (window.console) console.error(err);
+      });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
