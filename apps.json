@@ -19,7 +19,7 @@
     },
     {
       "id": "linux",
-      "name": "Linux وTermux"
+      "name": "Linux / Termux"
     },
     {
       "id": "ai",
@@ -64,7 +64,7 @@
       "size": "98 MB",
       "updated": "2026-12-10",
       "description": "بيئة Linux كاملة على أندرويد مع مدير حزم apt وأدوات التطوير، وتشغيل بايثون وNode.js وأدوات الشبكة من غير روت.",
-      "icon": "https://cdn.simpleicons.org/termux/ffffff",
+      "icon": "https://cdn.simpleicons.org/termux",
       "sources": [
         {
           "name": "F-Droid",
