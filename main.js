@@ -268,7 +268,7 @@
       el('div', { class: 'app-head-ico' }, [iconNode(app, 'app-icon-lg')]),
       el('div', { class: 'app-meta' }, [
         app.category ? el('span', { class: 'pill brand', text: categoryName(app.category) }) : null,
-        app.updated ? el('span', { class: 'pill', text: 'آخر تحديث: ' + app.updated }) : null,
+        app.updated ? el('span', { class: 'pill' }, [el('span', { text: 'آخر تحديث: ' }), el('bdi', { text: app.updated })]) : null,
         el('span', { class: 'pill', text: app.developer || 'CYBER HUB' })
       ]),
       el('h1', { class: 'app-h1', text: app.name }),
@@ -339,7 +339,7 @@
       el('div', { class: 'kv' }, [
         el('div', {}, [el('span', { text: 'الإصدار' }), el('b', { text: app.version || '—' })]),
         el('div', {}, [el('span', { text: 'الحجم' }), el('b', { text: app.size || '—' })]),
-        el('div', {}, [el('span', { text: 'آخر تحديث' }), el('b', { text: app.updated || '—' })]),
+        el('div', {}, [el('span', { text: 'آخر تحديث' }), el('b', {}, [el('bdi', { text: app.updated || '—' })])]),
         el('div', {}, [el('span', { text: 'المطور' }), el('b', { text: app.developer || 'CYBER HUB' })]),
         el('div', {}, [el('span', { text: 'التصنيف' }), el('b', { text: categoryName(app.category) || '—' })])
       ])
